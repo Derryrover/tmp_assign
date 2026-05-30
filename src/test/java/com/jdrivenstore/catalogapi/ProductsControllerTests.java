@@ -6,10 +6,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 class ProductsControllerTests {
 
@@ -21,12 +22,14 @@ class ProductsControllerTests {
 				"description", "Ergonomic wireless mouse",
 				"price", "29.99"
 		)));
+		var pageable = PageRequest.of(0, 20);
+		var page = new PageImpl<>(java.util.List.of(product), pageable, 1);
 
-		when(productRepository.findByDeletedFalse()).thenReturn(List.of(product));
+		when(productRepository.findByDeletedFalse(pageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).getProducts(null);
+		var products = new ProductsController(productRepository).getProducts(null, pageable);
 
-		assertThat(products).containsExactly(product);
+		assertThat(products.getContent()).containsExactly(product);
 	}
 
 	@Test
@@ -37,12 +40,14 @@ class ProductsControllerTests {
 				"description", "Ergonomic wireless mouse",
 				"price", "29.99"
 		)));
+		var pageable = PageRequest.of(0, 10);
+		var page = new PageImpl<>(java.util.List.of(product), pageable, 1);
 
-		when(productRepository.searchByBody("ergonomic mouse")).thenReturn(List.of(product));
+		when(productRepository.searchByBody("ergonomic mouse", pageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).getProducts("ergonomic mouse");
+		var products = new ProductsController(productRepository).getProducts("ergonomic mouse", pageable);
 
-		assertThat(products).containsExactly(product);
+		assertThat(products.getContent()).containsExactly(product);
 	}
 
 	@Test

@@ -1,8 +1,9 @@
 package com.jdrivenstore.catalogapi;
 
-import java.util.List;
 import java.util.Map;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,12 +20,12 @@ public class ProductsController {
 	}
 
 	@GetMapping("/products")
-	public List<Product> getProducts(@RequestParam(required = false) String query) {
+	public Page<Product> getProducts(@RequestParam(required = false) String query, Pageable pageable) {
 		if (query != null && !query.isBlank()) {
-			return productRepository.searchByBody(query);
+			return productRepository.searchByBody(query, pageable);
 		}
 
-		return productRepository.findByDeletedFalse();
+		return productRepository.findByDeletedFalse(pageable);
 	}
 
 	@PostMapping("/products")
