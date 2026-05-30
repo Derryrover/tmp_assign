@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductsController {
 
 	private final ProductRepository productRepository;
+	private final ProductSyncService productSyncService;
 
-	public ProductsController(ProductRepository productRepository) {
+	public ProductsController(ProductRepository productRepository, ProductSyncService productSyncService) {
 		this.productRepository = productRepository;
+		this.productSyncService = productSyncService;
 	}
 
 	@GetMapping("/products")
@@ -52,5 +54,10 @@ public class ProductsController {
 		}
 
 		return productRepository.findAll(syncPageable);
+	}
+
+	@PostMapping("/startsync")
+	public ProductSyncService.SyncResult startSync() {
+		return productSyncService.syncProducts();
 	}
 }

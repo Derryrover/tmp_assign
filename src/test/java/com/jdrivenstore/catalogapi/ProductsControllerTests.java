@@ -19,6 +19,7 @@ class ProductsControllerTests {
 	@Test
 	void returnsProducts() {
 		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
 		var product = new Product(new LinkedHashMap<>(Map.of(
 				"name", "Wireless Mouse",
 				"description", "Ergonomic wireless mouse",
@@ -29,7 +30,7 @@ class ProductsControllerTests {
 
 		when(productRepository.findByDeletedFalse(pageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).getProducts(null, pageable);
+		var products = new ProductsController(productRepository, productSyncService).getProducts(null, pageable);
 
 		assertThat(products.getContent()).containsExactly(product);
 	}
@@ -37,6 +38,7 @@ class ProductsControllerTests {
 	@Test
 	void searchesProducts() {
 		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
 		var product = new Product(new LinkedHashMap<>(Map.of(
 				"name", "Wireless Mouse",
 				"description", "Ergonomic wireless mouse",
@@ -47,7 +49,7 @@ class ProductsControllerTests {
 
 		when(productRepository.searchByBody("ergonomic mouse", pageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).getProducts("ergonomic mouse", pageable);
+		var products = new ProductsController(productRepository, productSyncService).getProducts("ergonomic mouse", pageable);
 
 		assertThat(products.getContent()).containsExactly(product);
 	}
@@ -55,6 +57,7 @@ class ProductsControllerTests {
 	@Test
 	void createsProduct() {
 		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
 		var body = new LinkedHashMap<String, Object>(Map.of(
 				"name", "Wireless Mouse",
 				"description", "Ergonomic wireless mouse",
@@ -64,7 +67,7 @@ class ProductsControllerTests {
 
 		when(productRepository.save(org.mockito.ArgumentMatchers.any(Product.class))).thenReturn(savedProduct);
 
-		var product = new ProductsController(productRepository).createProduct(body);
+		var product = new ProductsController(productRepository, productSyncService).createProduct(body);
 
 		assertThat(product).isSameAs(savedProduct);
 		verify(productRepository).save(org.mockito.ArgumentMatchers.argThat(candidate -> candidate.getBody().equals(body)));
@@ -73,6 +76,7 @@ class ProductsControllerTests {
 	@Test
 	void syncsProductsInUpdatedIdOrder() {
 		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
 		var product = new Product(new LinkedHashMap<>(Map.of("name", "Wireless Mouse")));
 		var requestPageable = PageRequest.of(1, 25, Sort.by(Sort.Order.desc("created")));
 		var syncPageable = PageRequest.of(1, 25, Sort.by(Sort.Order.asc("updated"), Sort.Order.asc("id")));
@@ -80,7 +84,7 @@ class ProductsControllerTests {
 
 		when(productRepository.findAll(syncPageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).syncProducts(null, requestPageable);
+		var products = new ProductsController(productRepository, productSyncService).syncProducts(null, requestPageable);
 
 		assertThat(products.getContent()).containsExactly(product);
 		verify(productRepository).findAll(syncPageable);
@@ -89,6 +93,7 @@ class ProductsControllerTests {
 	@Test
 	void syncsProductsUpdatedAfterInUpdatedIdOrder() {
 		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
 		var updatedAfter = Instant.parse("2026-05-31T10:15:30Z");
 		var product = new Product(new LinkedHashMap<>(Map.of("name", "Wireless Mouse")));
 		var requestPageable = PageRequest.of(0, 10);
@@ -97,9 +102,27 @@ class ProductsControllerTests {
 
 		when(productRepository.findByUpdatedAfter(updatedAfter, syncPageable)).thenReturn(page);
 
-		var products = new ProductsController(productRepository).syncProducts(updatedAfter, requestPageable);
+		var products = new ProductsController(productRepository, productSyncService).syncProducts(updatedAfter, requestPageable);
 
 		assertThat(products.getContent()).containsExactly(product);
 		verify(productRepository).findByUpdatedAfter(updatedAfter, syncPageable);
+	}
+
+	@Test
+	void startsSync() {
+		var productRepository = mock(ProductRepository.class);
+		var productSyncService = mock(ProductSyncService.class);
+		var syncResult = new ProductSyncService.SyncResult(
+				"http://app2:8080",
+				Instant.parse("2026-05-31T10:15:30Z"),
+				Instant.parse("2026-05-31T10:20:30Z"),
+				12
+		);
+
+		when(productSyncService.syncProducts()).thenReturn(syncResult);
+
+		var result = new ProductsController(productRepository, productSyncService).startSync();
+
+		assertThat(result).isSameAs(syncResult);
 	}
 }
