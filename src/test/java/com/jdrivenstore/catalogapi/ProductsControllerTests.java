@@ -1,8 +1,12 @@
 package com.jdrivenstore.catalogapi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,11 +14,33 @@ class ProductsControllerTests {
 
 	@Test
 	void returnsProducts() {
-		var products = new ProductsController().getProducts();
+		var productRepository = mock(ProductRepository.class);
+		var product = new Product(new LinkedHashMap<>(Map.of(
+				"name", "Wireless Mouse",
+				"description", "Ergonomic wireless mouse",
+				"price", "29.99"
+		)));
 
-		assertThat(products).hasSize(3);
-		assertThat(products.getFirst())
-				.extracting(Product::id, Product::name, Product::description, Product::price)
-				.containsExactly(1L, "Wireless Mouse", "Ergonomic wireless mouse", new BigDecimal("29.99"));
+		when(productRepository.findByDeletedFalse()).thenReturn(List.of(product));
+
+		var products = new ProductsController(productRepository).getProducts(null);
+
+		assertThat(products).containsExactly(product);
+	}
+
+	@Test
+	void searchesProducts() {
+		var productRepository = mock(ProductRepository.class);
+		var product = new Product(new LinkedHashMap<>(Map.of(
+				"name", "Wireless Mouse",
+				"description", "Ergonomic wireless mouse",
+				"price", "29.99"
+		)));
+
+		when(productRepository.searchByBody("ergonomic mouse")).thenReturn(List.of(product));
+
+		var products = new ProductsController(productRepository).getProducts("ergonomic mouse");
+
+		assertThat(products).containsExactly(product);
 	}
 }
