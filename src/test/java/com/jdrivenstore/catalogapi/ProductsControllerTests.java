@@ -5,12 +5,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 class ProductsControllerTests {
 
@@ -66,5 +68,38 @@ class ProductsControllerTests {
 
 		assertThat(product).isSameAs(savedProduct);
 		verify(productRepository).save(org.mockito.ArgumentMatchers.argThat(candidate -> candidate.getBody().equals(body)));
+	}
+
+	@Test
+	void syncsProductsInUpdatedIdOrder() {
+		var productRepository = mock(ProductRepository.class);
+		var product = new Product(new LinkedHashMap<>(Map.of("name", "Wireless Mouse")));
+		var requestPageable = PageRequest.of(1, 25, Sort.by(Sort.Order.desc("created")));
+		var syncPageable = PageRequest.of(1, 25, Sort.by(Sort.Order.asc("updated"), Sort.Order.asc("id")));
+		var page = new PageImpl<>(java.util.List.of(product), syncPageable, 1);
+
+		when(productRepository.findAll(syncPageable)).thenReturn(page);
+
+		var products = new ProductsController(productRepository).syncProducts(null, requestPageable);
+
+		assertThat(products.getContent()).containsExactly(product);
+		verify(productRepository).findAll(syncPageable);
+	}
+
+	@Test
+	void syncsProductsUpdatedAfterInUpdatedIdOrder() {
+		var productRepository = mock(ProductRepository.class);
+		var updatedAfter = Instant.parse("2026-05-31T10:15:30Z");
+		var product = new Product(new LinkedHashMap<>(Map.of("name", "Wireless Mouse")));
+		var requestPageable = PageRequest.of(0, 10);
+		var syncPageable = PageRequest.of(0, 10, Sort.by(Sort.Order.asc("updated"), Sort.Order.asc("id")));
+		var page = new PageImpl<>(java.util.List.of(product), syncPageable, 1);
+
+		when(productRepository.findByUpdatedAfter(updatedAfter, syncPageable)).thenReturn(page);
+
+		var products = new ProductsController(productRepository).syncProducts(updatedAfter, requestPageable);
+
+		assertThat(products.getContent()).containsExactly(product);
+		verify(productRepository).findByUpdatedAfter(updatedAfter, syncPageable);
 	}
 }
